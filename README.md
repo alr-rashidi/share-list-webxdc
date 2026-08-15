@@ -28,4 +28,4 @@
 
 The app is plain HTML/CSS/JS with no build step. Open `index.html` directly in a browser to develop — outside Delta Chat a built-in `webxdc` fallback kicks in, so the app works with `localStorage` persistence and sharing simply becomes a no-op.
 
-To test real chat integration, package the folder as a `.zip` file, rename it to `.xdc` and share it in a DeltaChat chat. For convenience, run `temp/make-xdc.sh` to produce a ready-to-share `temp/app.xdc`.
+To test real chat integration, package the folder as a `.zip` file, rename it to `.xdc` and share it in a DeltaChat chat.
