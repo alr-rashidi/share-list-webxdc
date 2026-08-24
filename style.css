@@ -1457,6 +1457,9 @@ html[dir="rtl"] .detail-hero .like-btn.detail-like {
 
 .detail-description {
   white-space: pre-wrap;
+}
+
+.detail-description, .track-row-title, .track-row-artist, .track-row-note {
   unicode-bidi: plaintext;
 }
 
