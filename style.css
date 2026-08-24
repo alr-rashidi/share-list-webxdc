@@ -1005,7 +1005,14 @@ textarea.form-input {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   margin-bottom: 10px;
+}
+
+.track-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .track-num {
@@ -1043,6 +1050,40 @@ textarea.form-input {
 }
 
 .track-remove svg {
+  width: 16px;
+  height: 16px;
+}
+
+.track-pin {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--text-tertiary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+
+.track-pin:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.track-pin.pinned {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.track-pin.pinned svg {
+  fill: var(--primary);
+}
+
+.track-pin:active {
+  transform: scale(0.85);
+}
+
+.track-pin svg {
   width: 16px;
   height: 16px;
 }
@@ -1444,6 +1485,22 @@ html[dir="rtl"] .back-btn {
 .track-row.playing {
   border-color: var(--accent);
   background: var(--accent-soft);
+}
+
+.track-row.pinned {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.track-row.pinned .track-row-num {
+  background: var(--primary);
+  color: #fff;
+}
+
+.track-row.pinned .track-row-title svg {
+  color: var(--primary);
+  fill: var(--primary);
+  vertical-align: -2px;
 }
 
 .track-row-num {

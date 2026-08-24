@@ -220,6 +220,7 @@
     clock:
       '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
     link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+    pin: '<path d="M8.37658 15.6162L2.71973 21.273M11.6943 6.64169L10.1334 8.20258C10.0061 8.3299 9.9424 8.39357 9.86986 8.44415C9.80548 8.48905 9.73604 8.52622 9.66297 8.55488C9.58065 8.58717 9.49236 8.60482 9.3158 8.64014L5.65133 9.37303C4.69903 9.56349 4.22288 9.65872 4.00012 9.90977C3.80605 10.1285 3.71743 10.4212 3.75758 10.7108C3.80367 11.0433 4.14703 11.3866 4.83375 12.0733L11.9195 19.1591C12.6062 19.8458 12.9496 20.1891 13.282 20.2352C13.5716 20.2754 13.8643 20.1868 14.083 19.9927C14.3341 19.7699 14.4293 19.2938 14.6198 18.3415L15.3527 14.677C15.388 14.5005 15.4056 14.4122 15.4379 14.3298C15.4666 14.2568 15.5038 14.1873 15.5487 14.123C15.5992 14.0504 15.6629 13.9868 15.7902 13.8594L17.3511 12.2985C17.4325 12.2171 17.4732 12.1764 17.518 12.1409C17.5577 12.1093 17.5998 12.0808 17.6439 12.0557C17.6935 12.0273 17.7464 12.0046 17.8522 11.9593L20.3466 10.8903C21.0743 10.5784 21.4381 10.4225 21.6034 10.1705C21.7479 9.95013 21.7996 9.68163 21.7473 9.42335C21.6874 9.12801 21.4075 8.8481 20.8477 8.28827L15.7045 3.14514C15.1447 2.58531 14.8648 2.3054 14.5695 2.24552C14.3112 2.19317 14.0427 2.24488 13.8223 2.38941C13.5703 2.55469 13.4144 2.91854 13.1025 3.64624L12.0335 6.14059C11.9882 6.24641 11.9655 6.29932 11.9372 6.34893C11.912 6.393 11.8835 6.4351 11.8519 6.47484C11.8164 6.51958 11.7757 6.56029 11.6943 6.64169Z"></path>',
   };
   const icon = (name, size) => svg(ICONS[name] || "", size);
 
@@ -485,7 +486,7 @@
     // ---------- Data Backup / Restore ----------
     const dataSection = el("div", { class: "settings-form-section" });
     dataSection.appendChild(
-      el("label", { class: "form-label" }, text18n("settings.data.title"))
+      el("label", { class: "form-label" }, text18n("settings.data.title")),
     );
 
     const exportBtn = el(
@@ -494,7 +495,7 @@
         class: "btn-secondary",
       },
       icon("upload", 18),
-      text18n("settings.data.export")
+      text18n("settings.data.export"),
     );
     exportBtn.addEventListener("click", () => {
       exportAllData();
@@ -508,7 +509,7 @@
         class: "btn-secondary",
       },
       icon("download", 18),
-      text18n("settings.data.import")
+      text18n("settings.data.import"),
     );
     importBtn.addEventListener("click", () => {
       overlay.remove();
@@ -905,6 +906,7 @@
         emoji: "",
         emojiBgColor: "",
         image: "",
+        pinned: false,
         links: [],
       };
     }
@@ -1368,6 +1370,7 @@
           emoji: t.emoji || "",
           emojiBgColor: t.emojiBgColor || "",
           image: t.image || "",
+          pinned: !!t.pinned,
           links: (t.links || [])
             .map((l) => ({
               id: l.id || uid(),
@@ -1504,6 +1507,18 @@
     const item = el("div", { class: "track-item" });
 
     // Header
+    const pinBtn = el(
+      "button",
+      {
+        class: "track-pin" + (t.pinned ? " pinned" : ""),
+        type: "button",
+      },
+      icon("pin", 16),
+    );
+    pinBtn.addEventListener("click", () => {
+      t.pinned = !t.pinned;
+      pinBtn.classList.toggle("pinned", t.pinned);
+    });
     const head = el(
       "div",
       { class: "track-head" },
@@ -1512,20 +1527,25 @@
         { class: "track-num" },
         text18n("form.item") + " " + String(i + 1),
       ),
-      items.length > 1
-        ? el(
-          "button",
-          {
-            class: "track-remove",
-            onclick: () => {
-              items.splice(i, 1);
-              renderItems();
-              updatePreview();
+      el(
+        "div",
+        { class: "track-head-actions" },
+        pinBtn,
+        items.length > 1
+          ? el(
+            "button",
+            {
+              class: "track-remove",
+              onclick: () => {
+                items.splice(i, 1);
+                renderItems();
+                updatePreview();
+              },
             },
-          },
-          icon("trash", 16),
-        )
-        : null,
+            icon("trash", 16),
+          )
+          : null,
+      ),
     );
     item.appendChild(head);
 
@@ -2151,6 +2171,9 @@
       }
       // else oldest to newest (natural order)
 
+      // Sort pinned items to the top
+      items.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+
       items.forEach((t, i) => {
         tracklist.appendChild(buildItemRow(p, t, i));
       });
@@ -2163,7 +2186,10 @@
   }
 
   function buildItemRow(p, t, i) {
-    const row = el("div", { class: "track-row", "data-idx": String(i) });
+    const row = el("div", {
+      class: "track-row" + (t.pinned ? " pinned" : ""),
+      "data-idx": String(i),
+    });
     // Item number / visual
     const numWrap = el("div", { class: "track-row-visual" });
     if (t.image) {
@@ -2180,13 +2206,14 @@
     row.appendChild(numWrap);
 
     const body = el("div", { class: "track-row-body" });
-    body.appendChild(
-      el(
-        "div",
-        { class: "track-row-title" },
-        t.name || text18n("item.unNamed"),
-      ),
+    const titleEl = el(
+      "div",
+      { class: "track-row-title" },
+      t.pinned ? icon("pin", 14) : null,
+      " ",
+      t.name || text18n("item.unNamed"),
     );
+    body.appendChild(titleEl);
     if (t.creator)
       body.appendChild(el("div", { class: "track-row-artist" }, t.creator));
     if (t.description)
@@ -2331,9 +2358,13 @@
       items.reverse();
     }
 
+    // Pinned items first in copied text
+    items.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+
     items.forEach((t) => {
+      const pinPrefix = t.pinned ? "📌 " : "";
       const emoji = t.emoji || "*️⃣";
-      text += emoji + " " + (t.name || text18n("item.unNamed"));
+      text += pinPrefix + emoji + " " + (t.name || text18n("item.unNamed"));
 
       if (t.creator) {
         text += " — " + t.creator;
@@ -2389,10 +2420,10 @@
       };
       const json = JSON.stringify(dataToExport, null, 2);
       copyToClipboard(json);
-      toast(text18n("toast.exported"))
+      toast(text18n("toast.exported"));
     } catch (e) {
       console.error(e);
-      toast(text18n("toast.exportFailed"))
+      toast(text18n("toast.exportFailed"));
     }
   }
 
@@ -2400,7 +2431,7 @@
     const overlay = el("div", { class: "modal-overlay show" });
     const modal = el("div", { class: "modal" });
     modal.appendChild(el("div", { class: "modal-handle" }));
-    modal.appendChild(el("h3", {}, text18n("settings.data.importTitle")))
+    modal.appendChild(el("h3", {}, text18n("settings.data.importTitle")));
 
     const ta = el("textarea", {
       class: "form-input import-textarea",
@@ -2412,14 +2443,14 @@
     const warning = el(
       "div",
       { class: "import-warning" },
-      text18n("settings.data.importWarning")
+      text18n("settings.data.importWarning"),
     );
     modal.appendChild(warning);
 
     const importBtn = el(
       "button",
       { class: "btn-primary" },
-      text18n("btn.import")
+      text18n("btn.import"),
     );
 
     importBtn.addEventListener("click", () => {
@@ -2437,21 +2468,20 @@
         }
 
         // Complete replacement (safer and clearer for full backup)
-        state.lists = data.lists.map(list => ({...list})); // deep clone
+        state.lists = data.lists.map((list) => ({ ...list })); // deep clone
 
         saveLocal();
-        
-        toast(text18n("toast.imported"))
+
+        toast(text18n("toast.imported"));
         overlay.remove();
 
         // Force full refresh
         setTimeout(() => {
           location.reload();
         }, 800);
-
       } catch (e) {
         console.error(e);
-        toast(text18n("toast.importFailed"))
+        toast(text18n("toast.importFailed"));
       }
     });
 
