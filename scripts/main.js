@@ -1882,6 +1882,120 @@
     return item;
   }
 
+  // ---------- Telegram Import ----------
+  const MEDIA_EMOJI_MAP = {
+    photo: "📸",
+    video_file: "🎬",
+    voice_message: "🎙️",
+    audio_file: "🎵",
+    sticker: "🎨",
+    animation: "✨",
+    video_message: "🎥",
+    document: "📎",
+    round_video: "🎬",
+    contact: "👤",
+  };
+
+  function flattenTelegramText(textField) {
+    if (typeof textField === "string") return textField;
+    if (!Array.isArray(textField)) return "";
+    return textField
+      .map((part) => {
+        if (typeof part === "string") return part;
+        if (part && part.text) return part.text;
+        return "";
+      })
+      .join("");
+  }
+
+  function extractTelegramUrls(textField) {
+    const urls = [];
+    if (!Array.isArray(textField)) {
+      const m = (textField || "").match(/https?:\/\/[^\s]+/g);
+      if (m) urls.push(...m);
+      return urls;
+    }
+    for (const part of textField) {
+      if (typeof part === "object" && part !== null) {
+        if (part.href) urls.push(part.href);
+      }
+    }
+    return urls;
+  }
+
+  function parseTelegramExport(data, maxMessages) {
+    if (!data || !Array.isArray(data.messages)) return { name: "", description: "", items: [] };
+
+    const allMessages = data.messages.filter((m) => m.type === "message");
+
+    // Build a map of message id -> text for reply lookups (from all messages)
+    const textById = new Map();
+    for (const m of allMessages) {
+      textById.set(m.id, flattenTelegramText(m.text));
+    }
+
+    let messages = allMessages;
+    if (maxMessages > 0 && messages.length > maxMessages) {
+      messages = messages.slice(-maxMessages);
+    }
+
+    const items = [];
+    for (const msg of messages) {
+      const text = flattenTelegramText(msg.text);
+      if (!text && !msg.media_type) continue;
+
+      const urls = extractTelegramUrls(msg.text);
+      const mediaEmoji = msg.media_type ? MEDIA_EMOJI_MAP[msg.media_type] || "💬" : "💬";
+      const creator = msg.author || msg.from || "";
+
+      // Format message date in app locale
+      let title;
+      if (msg.date) {
+        try {
+          const d = new Date(msg.date);
+          const appLang = (window.i18n && window.i18n.getLang()) || "en";
+          title = d.toLocaleString(appLang);
+        } catch (e) {
+          title = msg.date;
+        }
+      } else {
+        title = "Message " + msg.id;
+      }
+
+      const links = urls.map((u) => ({
+        id: uid(),
+        label: "Link",
+        url: u,
+        expiresAt: null,
+      }));
+
+      let description = text || (msg.media_type ? "(" + mediaEmoji + " " + msg.media_type + ")" : "");
+      if (msg.reply_to_message_id) {
+        const repliedText = textById.get(msg.reply_to_message_id) || "";
+        const snippet = repliedText.length > 40 ? repliedText.slice(0, 37) + "..." : repliedText;
+        description = "↩ \"" + snippet + "\"\n" + description;
+      }
+
+      items.push({
+        id: uid(),
+        name: title || "Message " + msg.id,
+        creator: creator,
+        description: description,
+        emoji: mediaEmoji,
+        emojiBgColor: "",
+        image: "",
+        pinned: false,
+        links,
+      });
+    }
+
+    return {
+      name: data.name || "Telegram Import",
+      description: "Imported from Telegram " + (data.type || "chat"),
+      items,
+    };
+  }
+
   // ---------- Import Modal ----------
   function openImportModal(currentItems, onImport, onFullData) {
     const overlay = el("div", { class: "modal-overlay show" });
@@ -1889,12 +2003,99 @@
     modal.appendChild(el("div", { class: "modal-handle" }));
     modal.appendChild(el("h3", {}, text18n("form.import.title")));
 
+    // Format selector
+    let selectedFormat = "sharelist";
+    const formatRow = el("div", { class: "import-format-row" });
+    const fmtSharelist = el(
+      "button",
+      { class: "format-btn active", type: "button" },
+      text18n("form.import.format.sharelist"),
+    );
+    const fmtTelegram = el(
+      "button",
+      { class: "format-btn", type: "button" },
+      text18n("form.import.format.telegram"),
+    );
+    formatRow.append(fmtSharelist, fmtTelegram);
+    modal.appendChild(formatRow);
+
+    // ShareList textarea panel
     const ta = el("textarea", {
       class: "form-input import-textarea",
       placeholder: text18n("form.import.placeholder"),
       rows: 12,
     });
+
+    // Telegram file panel
+    const tgPanel = el("div", { class: "telegram-import-panel" });
+    const tgHidden = el("input", { type: "file", accept: ".json", style: { display: "none" } });
+    const tgDrop = el("div", { class: "telegram-drop-zone" },
+      el("div", { class: "telegram-drop-icon" }, "📁"),
+      el("span", {}, text18n("form.import.telegram.drop")),
+    );
+    tgDrop.addEventListener("click", () => tgHidden.click());
+    tgDrop.addEventListener("dragover", (e) => { e.preventDefault(); tgDrop.classList.add("dragover"); });
+    tgDrop.addEventListener("dragleave", () => tgDrop.classList.remove("dragover"));
+    tgDrop.addEventListener("drop", (e) => {
+      e.preventDefault();
+      tgDrop.classList.remove("dragover");
+      const file = e.dataTransfer.files[0];
+      if (file) handleTelegramFile(file);
+    });
+    tgHidden.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) handleTelegramFile(file);
+    });
+
+    const tgFileName = el("div", { class: "telegram-file-name" });
+    const maxMsgRow = el("div", { class: "telegram-max-row" });
+    const maxMsgLabel = el("label", { class: "form-label-inline" }, text18n("form.import.telegram.maxMessages"));
+    const maxMsgInput = el("input", {
+      class: "form-input telegram-max-input",
+      type: "number",
+      min: "0",
+      max: "10000",
+      value: "200",
+    });
+    const maxMsgHint = el("div", { class: "form-hint" }, text18n("form.import.telegram.maxMessages.hint"));
+    maxMsgRow.append(maxMsgLabel, maxMsgInput);
+    tgPanel.append(tgHidden, tgDrop, tgFileName, maxMsgRow, maxMsgHint);
+
+    let telegramData = null;
+    function handleTelegramFile(file) {
+      if (!file || !file.name.endsWith(".json")) {
+        toast(text18n("toast.importFailed"));
+        return;
+      }
+      tgFileName.textContent = "📄 " + file.name;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          telegramData = JSON.parse(reader.result);
+          tgFileName.classList.add("loaded");
+        } catch (e) {
+          telegramData = null;
+          tgFileName.classList.remove("loaded");
+          toast(text18n("toast.importFailed"));
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Format switching
+    function switchFormat(fmt) {
+      selectedFormat = fmt;
+      fmtSharelist.classList.toggle("active", fmt === "sharelist");
+      fmtTelegram.classList.toggle("active", fmt === "telegram");
+      ta.style.display = fmt === "sharelist" ? "" : "none";
+      tgPanel.style.display = fmt === "telegram" ? "" : "none";
+    }
+    fmtSharelist.addEventListener("click", () => switchFormat("sharelist"));
+    fmtTelegram.addEventListener("click", () => switchFormat("telegram"));
+    switchFormat("sharelist");
+
     modal.appendChild(ta);
+    modal.appendChild(tgPanel);
 
     const importBtn = el(
       "button",
@@ -1904,58 +2105,86 @@
 
     importBtn.addEventListener("click", () => {
       try {
-        const data = JSON.parse(ta.value.trim());
-        if (!data || typeof data !== "object") {
-          throw new Error("Invalid JSON");
-        }
-
-        const listData =
-          data.lists && Array.isArray(data.lists) ? data.lists[0] : data;
-
-        if (!listData || !Array.isArray(listData.items)) {
-          throw new Error("No items found");
-        }
-
-        const editing = createPrefill;
-
-        if (editing) {
-          if (listData.name) {
-            editing.name = listData.name;
+        if (selectedFormat === "telegram") {
+          // Telegram import
+          if (!telegramData) {
+            toast(text18n("form.import.telegram.noMessages"));
+            return;
           }
-          if (listData.description !== undefined) {
-            editing.description = listData.description;
-          }
-          if (listData.cover) {
-            editing.cover = { ...listData.cover }; // deep copy
+          const maxMsg = parseInt(maxMsgInput.value, 10) || 200;
+          const result = parseTelegramExport(telegramData, maxMsg);
+          if (!result.items.length) {
+            toast(text18n("form.import.telegram.noMessages"));
+            return;
           }
 
-          editing.items = listData.items.map((t) => ({
-            id: uid(),
-            name: t.name || "",
-            creator: t.creator || "",
-            description: t.description || "",
-            emoji: t.emoji || "",
-            emojiBgColor: t.emojiBgColor || "",
-            image: t.image || "",
-            links: (t.links || [])
-              .map((l) => ({
-                id: uid(),
-                label: l.label || "",
-                url: l.url || "",
-                expiresAt: l.expiresAt || null,
-              }))
-              .filter((l) => l.url),
-          }));
+          const editing = createPrefill;
+          if (editing) {
+            editing.name = result.name;
+            editing.description = result.description;
+          }
+
+          if (typeof onFullData === "function") {
+            onFullData(result);
+          }
+
+          onImport(editing ? editing.items : result.items);
+          toast(text18n("toast.imported"));
+          overlay.remove();
+        } else {
+          // ShareList JSON import
+          const data = JSON.parse(ta.value.trim());
+          if (!data || typeof data !== "object") {
+            throw new Error("Invalid JSON");
+          }
+
+          const listData =
+            data.lists && Array.isArray(data.lists) ? data.lists[0] : data;
+
+          if (!listData || !Array.isArray(listData.items)) {
+            throw new Error("No items found");
+          }
+
+          const editing = createPrefill;
+
+          if (editing) {
+            if (listData.name) {
+              editing.name = listData.name;
+            }
+            if (listData.description !== undefined) {
+              editing.description = listData.description;
+            }
+            if (listData.cover) {
+              editing.cover = { ...listData.cover };
+            }
+
+            editing.items = listData.items.map((t) => ({
+              id: uid(),
+              name: t.name || "",
+              creator: t.creator || "",
+              description: t.description || "",
+              emoji: t.emoji || "",
+              emojiBgColor: t.emojiBgColor || "",
+              image: t.image || "",
+              links: (t.links || [])
+                .map((l) => ({
+                  id: uid(),
+                  label: l.label || "",
+                  url: l.url || "",
+                  expiresAt: l.expiresAt || null,
+                }))
+                .filter((l) => l.url),
+            }));
+          }
+
+          if (typeof onFullData === "function") {
+            onFullData(listData);
+          }
+
+          onImport(editing ? editing.items : listData.items);
+          toast(text18n("toast.imported"));
+          overlay.remove();
         }
-
-        if (typeof onFullData === "function") {
-          onFullData(listData);
-        }
-
-        onImport(editing ? editing.items : listData.items);
-
-        toast(text18n("toast.imported"));
-        overlay.remove();
       } catch (e) {
         console.error(e);
         toast(text18n("toast.importFailed"));
