@@ -1992,6 +1992,11 @@
     return {
       name: data.name || "Telegram Import",
       description: "Imported from Telegram " + (data.type || "chat"),
+      cover: {
+        type: "emoji",
+        value: "💬",
+        bgColor: "#33A5E2",
+      },
       items,
     };
   }
