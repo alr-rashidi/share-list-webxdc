@@ -140,7 +140,7 @@
     },
     fa: {
       _name: "فارسی",
-      "app.title": "هم‌رسانی فهرست",
+      "app.title": "فهرست‌رسان",
       "feed.searchPlaceholder": "جستجوی نام‌ها و سازندگان…",
       "feed.fab": "فهرست خود را بفرستید",
       "feed.empty.title": "هنوز فهرستی نیست",
@@ -261,7 +261,7 @@
       "settings.data.importTitle": "وارد کردن داده‌های برنامه",
       "settings.data.importWarning": "⚠️ این کار تمام فهرست‌های کنونی را پاک می‌کند!",
       "form.import.format": "قالب",
-      "form.import.format.sharelist": "ShareList JSON",
+      "form.import.format.sharelist": " خروجی فهرست‌رسان",
       "form.import.format.telegram": "خروجی تلگرام",
       "form.import.telegram.title": "وارد کردن از تلگرام",
       "form.import.telegram.placeholder": "فایل result.json را از خروجی تلگرام انتخاب کنید",
