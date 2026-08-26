@@ -135,6 +135,10 @@
   let currentSort = "newest";
   let currentItemSort = "newest";
   let detailSearchQuery = "";
+  let detailSearchOpen = false;
+  let detailSearchWrap = null;
+  let detailSearchInput = null;
+  let detailSearchBar = null;
   let searchQuery = "";
   let viewingListId = null;
   let createPrefill = null;
@@ -332,6 +336,46 @@
     }
     if (last < text.length)
       frag.appendChild(document.createTextNode(text.slice(last)));
+    return frag;
+  }
+  // Render text with #tags as clickable buttons and search highlighting.
+  // Clicking a tag opens the search bar filtered to that tag.
+  function renderTaggedText(text, query) {
+    if (!text) return text;
+    const frag = document.createDocumentFragment();
+    // Split on whitespace, preserving it
+    const parts = text.split(/(\s+)/);
+    for (const part of parts) {
+      if (/^#[\w\u0600-\u06FF\u0590-\u05FF\u4e00-\u9fff]+$/u.test(part)) {
+        // It's a #tag — make it a clickable button
+        const isMatch = query && part.toLowerCase().includes(query);
+        const tagBtn = el(
+          "button",
+          { class: "detail-tag" + (isMatch ? " search-highlight" : "") },
+          part,
+        );
+        tagBtn.addEventListener("click", () => {
+          if (!detailSearchOpen) {
+            detailSearchOpen = true;
+            detailSearchWrap.style.display = "";
+          }
+          // Set value then dispatch input event so the existing listener
+          // updates detailSearchQuery and re-renders the tracklist.
+          detailSearchInput.value = part;
+          detailSearchInput.dispatchEvent(new Event("input"));
+          detailSearchInput.focus();
+        });
+        frag.appendChild(tagBtn);
+      } else {
+        // Regular text — apply search highlighting
+        const highlighted = highlightMatch(part, query);
+        frag.appendChild(
+          typeof highlighted === "string"
+            ? document.createTextNode(highlighted)
+            : highlighted,
+        );
+      }
+    }
     return frag;
   }
   function isValidUrl(url) {
@@ -2479,17 +2523,17 @@
     scrollArea.appendChild(info);
 
     // ---------- Search Bar for Items (inside scroll, sticky) ----------
-    let detailSearchOpen = false;
-    const searchWrap = el("div", { class: "detail-search-wrap" });
-    searchWrap.style.display = "none";
-    const searchBar = el("div", { class: "search-bar" });
-    const searchInput = el("input", {
+    detailSearchOpen = false;
+    detailSearchWrap = el("div", { class: "detail-search-wrap" });
+    detailSearchWrap.style.display = "none";
+    detailSearchBar = el("div", { class: "search-bar" });
+    detailSearchInput = el("input", {
       type: "search",
       placeholder: text18n("detail.searchPlaceholder"),
     });
-    searchInput.addEventListener("input", () => {
-      detailSearchQuery = searchInput.value.trim().toLowerCase();
-      searchBar.classList.toggle("has-text", !!searchInput.value);
+    detailSearchInput.addEventListener("input", () => {
+      detailSearchQuery = detailSearchInput.value.trim().toLowerCase();
+      detailSearchBar.classList.toggle("has-text", !!detailSearchInput.value);
       renderTracklist();
     });
     const clearSearchBtn = el(
@@ -2497,29 +2541,29 @@
       {
         class: "clear-btn",
         onclick: () => {
-          searchInput.value = "";
+          detailSearchInput.value = "";
           detailSearchQuery = "";
-          searchBar.classList.remove("has-text");
+          detailSearchBar.classList.remove("has-text");
           renderTracklist();
         },
       },
       "×",
     );
-    searchBar.append(icon("search", 18), searchInput, clearSearchBtn);
-    searchWrap.appendChild(searchBar);
-    scrollArea.appendChild(searchWrap);
+    detailSearchBar.append(icon("search", 18), detailSearchInput, clearSearchBtn);
+    detailSearchWrap.appendChild(detailSearchBar);
+    scrollArea.appendChild(detailSearchWrap);
 
     // Toggle search bar visibility
     searchBtn.addEventListener("click", () => {
       detailSearchOpen = !detailSearchOpen;
-      searchWrap.style.display = detailSearchOpen ? "" : "none";
+      detailSearchWrap.style.display = detailSearchOpen ? "" : "none";
       if (detailSearchOpen) {
-        searchInput.focus();
+        detailSearchInput.focus();
       } else {
         // Clear filter when closing
         detailSearchQuery = "";
-        searchInput.value = "";
-        searchBar.classList.remove("has-text");
+        detailSearchInput.value = "";
+        detailSearchBar.classList.remove("has-text");
         renderTracklist();
       }
     });
@@ -2701,18 +2745,18 @@
       { class: "track-row-title" },
       t.pinned ? icon("pin", 14) : null,
       " ",
-      highlightMatch(nameText, detailSearchQuery),
+      renderTaggedText(nameText, detailSearchQuery),
     );
     body.appendChild(titleEl);
     if (t.creator)
       body.appendChild(
         el("div", { class: "track-row-artist" },
-          highlightMatch(t.creator, detailSearchQuery)),
+          renderTaggedText(t.creator, detailSearchQuery)),
       );
     if (t.description)
       body.appendChild(
         el("div", { class: "track-row-note" },
-          highlightMatch(t.description, detailSearchQuery)),
+          renderTaggedText(t.description, detailSearchQuery)),
       );
 
     const linkList = el("div", { class: "track-row-links" });

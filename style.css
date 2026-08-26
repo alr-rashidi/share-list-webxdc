@@ -1552,6 +1552,36 @@ mark.search-highlight {
   padding: 0 2px;
 }
 
+.detail-tag {
+  display: inline;
+  background: var(--primary-soft, rgba(0, 122, 255, 0.12));
+  color: var(--primary);
+  border: none;
+  border-radius: 4px;
+  padding: 0 4px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.detail-tag:hover,
+.detail-tag:active {
+  background: var(--primary, #007aff);
+  color: #fff;
+}
+
+.detail-tag.search-highlight {
+  background: var(--accent-soft, rgba(255, 159, 10, 0.25));
+  color: inherit;
+}
+
+.detail-tag.search-highlight:hover,
+.detail-tag.search-highlight:active {
+  background: var(--primary, #007aff);
+  color: #fff;
+}
+
 .create-scroll {
   flex: 1;
   overflow-y: auto;
