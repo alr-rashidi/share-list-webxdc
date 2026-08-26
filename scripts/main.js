@@ -3307,4 +3307,22 @@
   showScreen("feed");
   renderFeedList();
   window._listshare = { state, broadcast };
+
+  // ---------- Ctrl+F / Cmd+F override ----------
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "f") {
+      e.preventDefault();
+      if (viewingListId) {
+        // Detail page — show and focus the internal search
+        if (!detailSearchOpen) {
+          detailSearchOpen = true;
+          detailSearchWrap.style.display = "";
+        }
+        detailSearchInput.focus();
+      } else if (feedSearchInput) {
+        // Home page — focus the feed search
+        feedSearchInput.focus();
+      }
+    }
+  });
 })();
