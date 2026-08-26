@@ -880,8 +880,8 @@ textarea.form-input {
   color: var(--text-tertiary);
 }
 
-.emoji-custom-input.valid {
-  border-color: var(--primary);
+.emoji-custom-input.valid:not(:focus) {
+  border-color: #ffffff10;
 }
 
 .emoji-custom-input.invalid {
