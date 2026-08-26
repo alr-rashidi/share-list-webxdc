@@ -1982,18 +1982,18 @@
   }
 
   function extractTelegramUrls(textField) {
-    const urls = [];
+    const links = [];
     if (!Array.isArray(textField)) {
       const m = (textField || "").match(/https?:\/\/[^\s]+/g);
-      if (m) urls.push(...m);
-      return urls;
+      if (m) m.forEach((u) => links.push({ href: u, text: "" }));
+      return links;
     }
     for (const part of textField) {
       if (typeof part === "object" && part !== null) {
-        if (part.href) urls.push(part.href);
+        if (part.href) links.push({ href: part.href, text: part.text || "" });
       }
     }
-    return urls;
+    return links;
   }
 
   function parseTelegramExport(data, maxMessages) {
@@ -2017,7 +2017,7 @@
       const text = flattenTelegramText(msg.text);
       if (!text && !msg.media_type) continue;
 
-      const urls = extractTelegramUrls(msg.text);
+      const extractedLinks = extractTelegramUrls(msg.text);
       const mediaEmoji = msg.media_type ? MEDIA_EMOJI_MAP[msg.media_type] || "💬" : "💬";
       const creator = msg.author || msg.from || "";
 
@@ -2035,10 +2035,10 @@
         title = "Message " + msg.id;
       }
 
-      const links = urls.map((u) => ({
+      const links = extractedLinks.map((l) => ({
         id: uid(),
-        label: "Link",
-        url: u,
+        label: l.text || "Link",
+        url: l.href,
         expiresAt: null,
       }));
 
