@@ -2510,15 +2510,10 @@
         const ph = nodes[idx];
         const t = items[idx];
         if (!ph || ph.dataset.built || !t) return;
-        const prevH = ph.offsetHeight;
-        const phBottom = ph.getBoundingClientRect().bottom;
         const row = buildItemRow(p, t, idx);
         row.dataset.built = "1";
         ph.replaceWith(row);
         nodes[idx] = row;
-        const viewTop = scrollArea.getBoundingClientRect().top;
-        if (phBottom < viewTop)
-          scrollArea.scrollTop += row.offsetHeight - prevH;
       }
 
       function unmount(idx, observedNode) {
