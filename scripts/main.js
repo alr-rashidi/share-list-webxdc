@@ -315,7 +315,7 @@
     if (s < 86400) return text18n("time.hoursAgo", { n: Math.floor(s / 3600) });
     if (s < 604800)
       return text18n("time.daysAgo", { n: Math.floor(s / 86400) });
-    return new Date(ts).toLocaleDateString();
+    return new Date(ts).toLocaleDateString(window.i18n.getLang());
   }
   // Wrap each occurrence of `query` inside `text` with a <mark> element.
   // Returns a DocumentFragment so it can be passed directly to el().
