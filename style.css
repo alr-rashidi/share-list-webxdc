@@ -2388,3 +2388,7 @@ mark.search-highlight {
 #create .fab-scroll-btn {
   display: flex;
 }
+
+.fab-scroll-up {
+  bottom: 144px;
+}

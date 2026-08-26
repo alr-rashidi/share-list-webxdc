@@ -1406,7 +1406,22 @@
       "↓",
     );
 
+    // ---------- Scroll up button ----------
+    const scrollToTopBtn = el(
+      "button",
+      {
+        class: "fab-scroll-btn fab-scroll-up",
+        onclick: () => {
+          scrollArea.scrollTo({
+            top: 0,
+          });
+        },
+      },
+      "↑",
+    );
+
     scrollArea.appendChild(scrollToBottomBtn);
+    scrollArea.appendChild(scrollToTopBtn);
 
     // ---- Share / Save ----
     const shareBtn = el(
