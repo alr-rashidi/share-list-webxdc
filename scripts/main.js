@@ -134,6 +134,7 @@
   let state = { lists: [] };
   let currentSort = "newest";
   let currentItemSort = "newest";
+  let detailSearchQuery = "";
   let searchQuery = "";
   let viewingListId = null;
   let createPrefill = null;
@@ -309,6 +310,29 @@
     if (s < 604800)
       return text18n("time.daysAgo", { n: Math.floor(s / 86400) });
     return new Date(ts).toLocaleDateString();
+  }
+  // Wrap each occurrence of `query` inside `text` with a <mark> element.
+  // Returns a DocumentFragment so it can be passed directly to el().
+  function highlightMatch(text, query) {
+    if (!query) return text;
+    const frag = document.createDocumentFragment();
+    const lower = text.toLowerCase();
+    const q = query.toLowerCase();
+    let last = 0;
+    let idx = lower.indexOf(q, last);
+    while (idx !== -1) {
+      if (idx > last)
+        frag.appendChild(document.createTextNode(text.slice(last, idx)));
+      const mark = document.createElement("mark");
+      mark.className = "search-highlight";
+      mark.textContent = text.slice(idx, idx + q.length);
+      frag.appendChild(mark);
+      last = idx + q.length;
+      idx = lower.indexOf(q, last);
+    }
+    if (last < text.length)
+      frag.appendChild(document.createTextNode(text.slice(last)));
+    return frag;
   }
   function isValidUrl(url) {
     const pattern = new RegExp(
@@ -2360,6 +2384,15 @@
         header.appendChild(deleteBtn);
       }
     }
+
+    // Search button — available to everyone
+    const searchBtn = el(
+      "button",
+      { class: "icon-btn", "aria-label": text18n("detail.searchPlaceholder") },
+      icon("search", 20),
+    );
+    header.appendChild(searchBtn);
+
     screen.appendChild(header);
 
     const detail = el("div", { class: "detail" });
@@ -2445,6 +2478,52 @@
     info.appendChild(description);
     scrollArea.appendChild(info);
 
+    // ---------- Search Bar for Items (inside scroll, sticky) ----------
+    let detailSearchOpen = false;
+    const searchWrap = el("div", { class: "detail-search-wrap" });
+    searchWrap.style.display = "none";
+    const searchBar = el("div", { class: "search-bar" });
+    const searchInput = el("input", {
+      type: "search",
+      placeholder: text18n("detail.searchPlaceholder"),
+    });
+    searchInput.addEventListener("input", () => {
+      detailSearchQuery = searchInput.value.trim().toLowerCase();
+      searchBar.classList.toggle("has-text", !!searchInput.value);
+      renderTracklist();
+    });
+    const clearSearchBtn = el(
+      "button",
+      {
+        class: "clear-btn",
+        onclick: () => {
+          searchInput.value = "";
+          detailSearchQuery = "";
+          searchBar.classList.remove("has-text");
+          renderTracklist();
+        },
+      },
+      "×",
+    );
+    searchBar.append(icon("search", 18), searchInput, clearSearchBtn);
+    searchWrap.appendChild(searchBar);
+    scrollArea.appendChild(searchWrap);
+
+    // Toggle search bar visibility
+    searchBtn.addEventListener("click", () => {
+      detailSearchOpen = !detailSearchOpen;
+      searchWrap.style.display = detailSearchOpen ? "" : "none";
+      if (detailSearchOpen) {
+        searchInput.focus();
+      } else {
+        // Clear filter when closing
+        detailSearchQuery = "";
+        searchInput.value = "";
+        searchBar.classList.remove("has-text");
+        renderTracklist();
+      }
+    });
+
     // ---------- Sort Bar for Items (inside scroll) ----------
     const itemSortBar = el("div", { class: "sort-bar" });
 
@@ -2492,8 +2571,33 @@
       if (unmountObs) unmountObs.disconnect();
 
       let items = [...(p.items || [])];
+
+      // Filter by search query
+      if (detailSearchQuery) {
+        const q = detailSearchQuery;
+        items = items.filter(
+          (t) =>
+            (t.name || "").toLowerCase().includes(q) ||
+            (t.creator || "").toLowerCase().includes(q) ||
+            (t.description || "").toLowerCase().includes(q),
+        );
+      }
+
       if (currentItemSort === "newest") items.reverse();
       items.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+
+      // Empty state when search yields no results
+      if (items.length === 0 && detailSearchQuery) {
+        tracklist.appendChild(
+          el(
+            "div",
+            { class: "detail-no-results" },
+            icon("search", 36),
+            el("p", {}, text18n("feed.noresults.body")),
+          ),
+        );
+        return;
+      }
 
       // Current DOM node per item index (placeholder or built row)
       const nodes = items.map((_t, i) => {
@@ -2591,18 +2695,25 @@
     row.appendChild(numWrap);
 
     const body = el("div", { class: "track-row-body" });
+    const nameText = t.name || text18n("item.unNamed");
     const titleEl = el(
       "div",
       { class: "track-row-title" },
       t.pinned ? icon("pin", 14) : null,
       " ",
-      t.name || text18n("item.unNamed"),
+      highlightMatch(nameText, detailSearchQuery),
     );
     body.appendChild(titleEl);
     if (t.creator)
-      body.appendChild(el("div", { class: "track-row-artist" }, t.creator));
+      body.appendChild(
+        el("div", { class: "track-row-artist" },
+          highlightMatch(t.creator, detailSearchQuery)),
+      );
     if (t.description)
-      body.appendChild(el("div", { class: "track-row-note" }, t.description));
+      body.appendChild(
+        el("div", { class: "track-row-note" },
+          highlightMatch(t.description, detailSearchQuery)),
+      );
 
     const linkList = el("div", { class: "track-row-links" });
     (t.links || []).forEach((l) => {
