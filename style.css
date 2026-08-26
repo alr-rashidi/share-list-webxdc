@@ -1510,6 +1510,15 @@ mark.search-highlight {
   color: #fff;
 }
 
+.detail-url {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.detail-url:hover {
+  opacity: 0.8;
+}
+
 .create-scroll {
   flex: 1;
   overflow-y: auto;

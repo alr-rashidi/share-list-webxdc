@@ -291,6 +291,7 @@
     const frag = document.createDocumentFragment();
     // Split on whitespace, preserving it
     const parts = text.split(/(\s+)/);
+    const urlRe = /^(https?:\/\/|www\.)\S+$/i;
     for (const part of parts) {
       if (/^#[\w\u0600-\u06FF\u0590-\u05FF\u4e00-\u9fff]+$/u.test(part)) {
         // It's a #tag — make it a clickable button
@@ -317,6 +318,11 @@
           }
         });
         frag.appendChild(tagBtn);
+      } else if (urlRe.test(part)) {
+        // It's a URL — make it a clickable link with search highlighting
+        const href = part.startsWith("www.") ? "https://" + part : part;
+        const a = el("a", { class: "detail-url", href, target: "_blank", rel: "noopener noreferrer" }, highlightMatch(part, query));
+        frag.appendChild(a);
       } else {
         // Regular text — apply search highlighting
         const highlighted = highlightMatch(part, query);
@@ -2545,7 +2551,12 @@
           (t) =>
             (t.name || "").toLowerCase().includes(q) ||
             (t.creator || "").toLowerCase().includes(q) ||
-            (t.description || "").toLowerCase().includes(q),
+            (t.description || "").toLowerCase().includes(q) ||
+            (t.links || []).some(
+              (l) =>
+                (l.label || "").toLowerCase().includes(q) ||
+                (l.url || "").toLowerCase().includes(q),
+            ),
         );
       }
 
@@ -2691,7 +2702,7 @@
 
       if (expired) {
         // Strikethrough + "Expired" badge
-        linkItem.appendChild(el("span", { class: "link-label" }, label));
+        linkItem.appendChild(el("span", { class: "link-label" }, highlightMatch(label, detailSearchQuery)));
         linkItem.appendChild(
           el(
             "span",
@@ -2710,7 +2721,7 @@
             rel: "noopener",
           },
           icon("link", 14),
-          el("span", {}, label),
+          el("span", {}, highlightMatch(label, detailSearchQuery)),
         );
         linkItem.appendChild(linkAnchor);
 
