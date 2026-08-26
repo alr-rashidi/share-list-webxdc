@@ -139,6 +139,8 @@
   let detailSearchWrap = null;
   let detailSearchInput = null;
   let detailSearchBar = null;
+  let feedSearchInput = null;
+  let feedSearchBar = null;
   let searchQuery = "";
   let viewingListId = null;
   let createPrefill = null;
@@ -340,7 +342,9 @@
   }
   // Render text with #tags as clickable buttons and search highlighting.
   // Clicking a tag opens the search bar filtered to that tag.
-  function renderTaggedText(text, query) {
+  // onTagClick(tag) — optional callback; when absent the detail-page
+  // search bar is opened with the tag as the query.
+  function renderTaggedText(text, query, onTagClick) {
     if (!text) return text;
     const frag = document.createDocumentFragment();
     // Split on whitespace, preserving it
@@ -354,16 +358,21 @@
           { class: "detail-tag" + (isMatch ? " search-highlight" : "") },
           part,
         );
-        tagBtn.addEventListener("click", () => {
-          if (!detailSearchOpen) {
-            detailSearchOpen = true;
-            detailSearchWrap.style.display = "";
+        tagBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (onTagClick) {
+            onTagClick(part);
+          } else {
+            if (!detailSearchOpen) {
+              detailSearchOpen = true;
+              detailSearchWrap.style.display = "";
+            }
+            // Set value then dispatch input event so the existing listener
+            // updates detailSearchQuery and re-renders the tracklist.
+            detailSearchInput.value = part;
+            detailSearchInput.dispatchEvent(new Event("input"));
+            detailSearchInput.focus();
           }
-          // Set value then dispatch input event so the existing listener
-          // updates detailSearchQuery and re-renders the tracklist.
-          detailSearchInput.value = part;
-          detailSearchInput.dispatchEvent(new Event("input"));
-          detailSearchInput.focus();
         });
         frag.appendChild(tagBtn);
       } else {
@@ -645,15 +654,15 @@
     screen.appendChild(header);
 
     const searchWrap = el("div", { class: "search-wrap" });
-    const searchBar = el("div", { class: "search-bar" });
-    const searchInput = el("input", {
+    feedSearchBar = el("div", { class: "search-bar" });
+    feedSearchInput = el("input", {
       type: "search",
       id: "search",
       placeholder: text18n("feed.searchPlaceholder"),
     });
-    searchInput.addEventListener("input", () => {
-      searchQuery = searchInput.value.trim().toLowerCase();
-      searchBar.classList.toggle("has-text", !!searchQuery);
+    feedSearchInput.addEventListener("input", () => {
+      searchQuery = feedSearchInput.value.trim().toLowerCase();
+      feedSearchBar.classList.toggle("has-text", !!searchQuery);
       renderFeedList();
     });
     const clearBtn = el(
@@ -661,16 +670,16 @@
       {
         class: "clear-btn",
         onclick: () => {
-          searchInput.value = "";
+          feedSearchInput.value = "";
           searchQuery = "";
-          searchBar.classList.remove("has-text");
+          feedSearchBar.classList.remove("has-text");
           renderFeedList();
         },
       },
       "×",
     );
-    searchBar.append(icon("search", 18), searchInput, clearBtn);
-    searchWrap.appendChild(searchBar);
+    feedSearchBar.append(icon("search", 18), feedSearchInput, clearBtn);
+    searchWrap.appendChild(feedSearchBar);
     screen.appendChild(searchWrap);
 
     const sortBar = el("div", { class: "sort-bar" });
@@ -823,7 +832,22 @@
     card.appendChild(thumb);
 
     const content = el("div", { class: "card-content" });
-    content.appendChild(el("div", { class: "card-title" }, p.name));
+    content.appendChild(
+      el(
+        "div",
+        { class: "card-title" },
+        renderTaggedText(p.name, "", (tag) => {
+          searchQuery = tag.toLowerCase();
+          if (feedSearchInput) {
+            feedSearchInput.value = tag;
+            feedSearchBar.classList.add("has-text");
+          }
+          renderFeedList();
+          // Scroll to top so results are visible
+          window.scrollTo(0, 0);
+        }),
+      ),
+    );
     content.appendChild(
       el(
         "div",
