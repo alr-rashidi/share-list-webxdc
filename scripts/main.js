@@ -1400,7 +1400,6 @@
         onclick: () => {
           scrollArea.scrollTo({
             top: scrollArea.scrollHeight,
-            behavior: "smooth",
           });
         },
       },
