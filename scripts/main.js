@@ -35,74 +35,6 @@
   const MAX_SMALL_IMAGE_KILOBYTES = 1;
   const MAX_NAME = 60;
   const text18n = (k, v) => (window.i18n ? window.i18n.t(k, v) : k);
-  const EMOJI_CATEGORIES =
-    (window.EMOJI_DATA && window.EMOJI_DATA.CATEGORIES) || [];
-  const emojiSearch = (q) =>
-    window.EMOJI_DATA && window.EMOJI_DATA.search
-      ? window.EMOJI_DATA.search(q)
-      : null;
-  const QUICK_EMOJIS = [
-    "🎵",
-    "🎶",
-    "🎧",
-    "🎸",
-    "🎹",
-    "🥁",
-    "🎷",
-    "🎺",
-    "🎻",
-    "🎤",
-    "💿",
-    "📀",
-    "📻",
-    "🌙",
-    "☀️",
-    "🔥",
-    "✨",
-    "💫",
-    "⭐",
-    "🌟",
-    "⚡",
-    "🎉",
-    "❤️",
-    "🧡",
-    "💛",
-    "💚",
-    "💙",
-    "💜",
-    "🤍",
-    "🖤",
-    "🌈",
-    "🌸",
-    "🌺",
-    "🌻",
-    "🍀",
-    "🌿",
-    "🌊",
-    "🎯",
-    "🎮",
-    "💎",
-    "🔮",
-    "🪄",
-    "🎈",
-    "🎁",
-    "🚀",
-    "📦",
-    "📋",
-    "📌",
-    "📁",
-    "🔗",
-    "✏️",
-    "📝",
-    "🏷️",
-    "🛒",
-    "🛍️",
-    "⭐",
-    "🌟",
-    "💫",
-    "🔥",
-    "⭐",
-  ];
   const EMOJI_BG_PRESETS = [
     "#2C2C2E",
     "#ff9f0a",
@@ -129,6 +61,16 @@
       return n;
     }
     return Array.from(s).length;
+  }
+
+  /* Validate that a string is a single emoji sequence (single emoji, flag, ZWJ, skin-tone). Rejects plain text. */
+  function isValidEmoji(str) {
+    if (!str || typeof str !== "string") return false;
+    const clean = str.normalize("NFC").replace(/[\uFE0F\uFE0E]/g, "");
+    if (!clean) return false;
+    // Exactly one grapheme cluster (any character — emoji, letter, symbol, etc.)
+    const g = segmenter ? [...segmenter.segment(clean)].map((s) => s.segment) : [...clean];
+    return g.length === 1;
   }
 
   let state = { lists: [] };
@@ -889,86 +831,47 @@
     render();
   }
 
-  // ---------- Emoji Picker Component (reusable) ----------
+  // ---------- Emoji Input Component (reusable) ----------
   function buildEmojiPicker(selectedEmoji, onSelect) {
     const wrap = el("div", { class: "emoji-picker" });
-    const searchInput = el("input", {
-      type: "search",
-      class: "emoji-search",
-      placeholder: text18n("form.cover.emojiSearchPlaceholder"),
+
+    // ---- Custom emoji input ----
+    const customRow = el("div", { class: "emoji-custom-row" });
+    const customInput = el("input", {
+      type: "text",
+      class: "emoji-custom-input",
+      placeholder: text18n("form.cover.customEmojiPlaceholder"),
+      maxlength: 16,
       autocomplete: "off",
     });
-    const catBar = el("div", { class: "emoji-cats" });
-    const grid = el("div", { class: "emoji-grid" });
-    let activeCat = "quick";
+    if (selectedEmoji) customInput.value = selectedEmoji;
+    const customHint = el("span", { class: "emoji-custom-hint" });
+    if (selectedEmoji) {
+      customInput.classList.add("valid");
+    }
 
-    function renderGrid() {
-      grid.innerHTML = "";
-      const q = searchInput.value.trim();
-      let chars;
-      if (q) {
-        const found = emojiSearch(q);
-        chars = found && found.length ? found : [];
-      } else if (activeCat === "quick") {
-        chars = QUICK_EMOJIS;
-      } else {
-        const cat = EMOJI_CATEGORIES.find((c) => c.id === activeCat);
-        chars = cat ? cat.emojis : [];
-      }
-      if (!chars.length) {
-        grid.appendChild(el("div", { class: "emoji-empty" }, "—"));
+    function updateCustomPreview() {
+      const v = customInput.value.trim();
+      if (!v) {
+        customHint.textContent = "";
+        customInput.classList.remove("valid", "invalid");
         return;
       }
-      const frag = document.createDocumentFragment();
-      for (const e of chars) {
-        const opt = el(
-          "button",
-          { class: "emoji-opt" + (selectedEmoji === e ? " selected" : "") },
-          e,
-        );
-        opt.addEventListener("click", () => {
-          $$(".emoji-opt", grid).forEach((o) => o.classList.remove("selected"));
-          opt.classList.add("selected");
-          onSelect(e);
-        });
-        frag.appendChild(opt);
+      if (isValidEmoji(v)) {
+        customHint.textContent = "";
+        customInput.classList.remove("invalid");
+        customInput.classList.add("valid");
+        onSelect(v);
+      } else {
+        customHint.textContent = text18n("form.cover.customEmojiInvalid");
+        customInput.classList.remove("valid");
+        customInput.classList.add("invalid");
       }
-      grid.appendChild(frag);
     }
+    customInput.addEventListener("input", updateCustomPreview);
+    customRow.append(customInput, customHint);
 
-    const quickTab = el(
-      "button",
-      { class: "emoji-cat" + (activeCat === "quick" ? " active" : "") },
-      "⭐",
-    );
-    quickTab.title = "Quick";
-    quickTab.addEventListener("click", () => {
-      activeCat = "quick";
-      searchInput.value = "";
-      $$(".emoji-cat", catBar).forEach((b) => b.classList.remove("active"));
-      quickTab.classList.add("active");
-      renderGrid();
-    });
-    catBar.appendChild(quickTab);
-    for (const cat of EMOJI_CATEGORIES) {
-      const tab = el(
-        "button",
-        { class: "emoji-cat" + (activeCat === cat.id ? " active" : "") },
-        cat.emojis[0] || "?",
-      );
-      tab.title = cat.name;
-      tab.addEventListener("click", () => {
-        activeCat = cat.id;
-        searchInput.value = "";
-        $$(".emoji-cat", catBar).forEach((b) => b.classList.remove("active"));
-        tab.classList.add("active");
-        renderGrid();
-      });
-      catBar.appendChild(tab);
-    }
-    searchInput.addEventListener("input", renderGrid);
-    wrap.append(searchInput, catBar, grid);
-    renderGrid();
+    wrap.append(customRow);
     return wrap;
   }
 
@@ -1103,7 +1006,7 @@
           style: { background: color },
         });
         sw.addEventListener("click", () => {
-          if (!pendingCover) pendingCover = { type: "emoji", value: "🎵" };
+          if (!pendingCover) pendingCover = { type: "emoji", value: "📋" };
           pendingCover.bgColor = color;
           updateCoverPreview();
           renderCoverSwatches();
@@ -1114,7 +1017,7 @@
       const coverCustomWrap = createCustomColorPicker(
         pendingCover && pendingCover.bgColor,
         (newColor) => {
-          if (!pendingCover) pendingCover = { type: "emoji", value: "🎵" };
+          if (!pendingCover) pendingCover = { type: "emoji", value: "📋" };
           pendingCover.bgColor = newColor;
           updateCoverPreview();
           updatePreview();
@@ -1464,7 +1367,7 @@
           previewThumb.appendChild(emojiContainer);
         }
       } else {
-        previewThumb.appendChild(el("div", { class: "thumb-fallback" }, "🎵"));
+        previewThumb.appendChild(el("div", { class: "thumb-fallback" }, "📋"));
       }
 
       // Rest of the function stays the same
@@ -1597,7 +1500,7 @@
       if (editing) {
         editing.name = name;
         editing.description = description;
-        editing.cover = pendingCover || { type: "emoji", value: "🎵" };
+        editing.cover = pendingCover || { type: "emoji", value: "📋" };
         if (editing.cover.type === "emoji" && !editing.cover.bgColor) {
           editing.cover.bgColor = EMOJI_BG_PRESETS[0];
         }
@@ -1616,7 +1519,7 @@
           description,
           cover: pendingCover || {
             type: "emoji",
-            value: "🎵",
+            value: "📋",
             bgColor: EMOJI_BG_PRESETS[0],
           },
           author: webxdc.selfName,
@@ -1734,7 +1637,7 @@
     const emojiLayer = el(
       "div",
       { class: "item-emoji-layer" },
-      t.emoji || "🎵",
+      t.emoji || "📋",
     );
     if (t.emojiBgColor) emojiLayer.style.backgroundColor = t.emojiBgColor;
 
@@ -1776,25 +1679,12 @@
     // ==================== Controls ====================
     const controls = el("div", { class: "item-visual-controls" });
 
-    const emojiBtn = el(
-      "button",
-      { class: "mini-btn", type: "button" },
-      icon("palette", 16),
-      text18n("item.emoji"),
-    );
-
     const imageBtn = el(
       "button",
       { class: "mini-btn", type: "button" },
       icon("image", 16),
       t.image ? text18n("item.image.change") : text18n("item.image.upload"),
     );
-
-    // Emoji Button + Picker
-    emojiBtn.addEventListener("click", () => {
-      emojiPickerWrap.style.display =
-        emojiPickerWrap.style.display === "none" ? "block" : "none";
-    });
 
     // Image Button
     const imgFileInput = el("input", {
@@ -1859,15 +1749,10 @@
     swatchRow.appendChild(customColor);
     colorRow.appendChild(swatchRow);
 
-    controls.append(emojiBtn, imageBtn, colorRow);
+    controls.append(imageBtn, colorRow);
     visualContainer.appendChild(controls);
 
-    // Emoji Picker
-    const emojiPickerWrap = el("div", {
-      class: "item-emoji-picker-wrap",
-      style: { display: "none" },
-    });
-
+    // Emoji Input (always visible)
     const picker = buildEmojiPicker(t.emoji, (e) => {
       t.emoji = e;
       t.image = "";
@@ -1882,8 +1767,7 @@
       updatePreview();
     });
 
-    emojiPickerWrap.appendChild(picker);
-    item.appendChild(emojiPickerWrap);
+    item.appendChild(picker);
 
     // Name
     item.appendChild(
@@ -2062,7 +1946,7 @@
     photo: "📸",
     video_file: "🎬",
     voice_message: "🎙️",
-    audio_file: "🎵",
+    audio_file: "📋",
     sticker: "🎨",
     animation: "✨",
     video_message: "🎥",
