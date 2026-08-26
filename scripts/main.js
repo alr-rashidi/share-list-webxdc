@@ -1608,7 +1608,7 @@
       el(
         "div",
         { class: "track-head-actions" },
-        pinBtn,
+        items.length > 1 ? pinBtn : null,
         items.length > 1
           ? el(
             "button",
