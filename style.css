@@ -89,7 +89,7 @@ body {
 }
 
 #app {
-  min-height: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
 }
@@ -131,7 +131,8 @@ a:active {
   display: none;
   flex: 1;
   flex-direction: column;
-  min-height: 100vh;
+  height: 0;
+  min-height: 0;
   animation: fadeIn 0.18s ease;
 }
 
@@ -1328,7 +1329,9 @@ textarea.form-input {
 /* ---------- Detail View ---------- */
 .detail {
   flex: 1;
-  padding-bottom: calc(var(--player-h) + 24px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .detail-hero {
@@ -1465,6 +1468,20 @@ html[dir="rtl"] .detail-hero .like-btn.detail-like {
 
 html[dir="rtl"] .back-btn {
   transform: scaleX(-1);
+}
+
+.detail-scroll {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: calc(var(--player-h) + 24px);
+}
+
+.create-scroll {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  min-height: 0;
 }
 
 .tracklist {

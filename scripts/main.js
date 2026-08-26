@@ -956,7 +956,10 @@
     );
     screen.appendChild(headerEl);
 
+    // Scrollable area so long lists render lazily inside a bounded container
+    const scrollArea = el("div", { class: "create-scroll" });
     const form = el("div", { class: "form" });
+    scrollArea.appendChild(form);
 
     // ---- Cover section ----
     const coverSection = el("div", { class: "form-section" });
@@ -1249,12 +1252,92 @@
       updatePreview();
     }
 
+    let itemMountObs = null;
+    let itemUnmountObs = null;
+
     function renderItems() {
       itemsContainer.innerHTML = "";
-      items.forEach((t, i) => {
-        itemsContainer.appendChild(
-          buildItemEditor(t, i, items, renderItems, updatePreview),
+      if (itemMountObs) itemMountObs.disconnect();
+      if (itemUnmountObs) itemUnmountObs.disconnect();
+
+      const PLACEHOLDER_H = 120;
+      const TRACK_MB = 10; // .track-item margin-bottom
+
+      // Current DOM node per item index (placeholder or built editor)
+      const nodes = items.map((_t, i) => {
+        const ph = el("div", {
+          class: "track-item-placeholder",
+          "data-idx": String(i),
+          style: { height: PLACEHOLDER_H + "px" },
+        });
+        itemsContainer.appendChild(ph);
+        return ph;
+      });
+
+      function makePlaceholder(idx, height) {
+        return el("div", {
+          class: "track-item-placeholder",
+          "data-idx": String(idx),
+          style: {
+            height: (height > 0 ? height : PLACEHOLDER_H) + "px",
+            marginBottom: TRACK_MB + "px",
+          },
+        });
+      }
+
+      function mount(idx) {
+        const ph = nodes[idx];
+        const t = items[idx];
+        if (!ph || ph.dataset.built || !t) return;
+        const prevH = ph.offsetHeight;
+        // Capture position before replaceWith detaches the placeholder
+        const phBottom = ph.getBoundingClientRect().bottom;
+        const editor = buildItemEditor(
+          t, idx, items, renderItems, updatePreview,
         );
+        editor.dataset.built = "1";
+        ph.replaceWith(editor);
+        nodes[idx] = editor;
+        // Only compensate when the item was above the visible area (scrolling
+        // up). Items below the viewport shifting down is natural when scrolling
+        // down and should not be compensated.
+        const viewTop = scrollArea.getBoundingClientRect().top;
+        if (phBottom < viewTop)
+          scrollArea.scrollTop += editor.offsetHeight - prevH;
+      }
+
+      function unmount(idx, observedNode) {
+        const node = nodes[idx];
+        if (!node || !node.dataset.built || node !== observedNode) return;
+        const ph = makePlaceholder(idx, node.offsetHeight);
+        node.replaceWith(ph);
+        nodes[idx] = ph;
+      }
+
+      // Two observers with a dead zone between them prevent flicker.
+      // Mount zone  = viewport ± 100 px
+      // Unmount zone = viewport ± 300 px
+      itemMountObs = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries)
+            if (e.isIntersecting)
+              mount(parseInt(e.target.dataset.idx, 10));
+        },
+        { root: scrollArea, rootMargin: "100px 0px" },
+      );
+
+      itemUnmountObs = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries)
+            if (!e.isIntersecting)
+              unmount(parseInt(e.target.dataset.idx, 10), e.target);
+        },
+        { root: scrollArea, rootMargin: "300px 0px" },
+      );
+
+      nodes.forEach((n) => {
+        itemMountObs.observe(n);
+        itemUnmountObs.observe(n);
       });
     }
     renderItems();
@@ -1320,8 +1403,8 @@
       {
         class: "fab-scroll-btn",
         onclick: () => {
-          window.scrollTo({
-            top: document.body.scrollHeight,
+          scrollArea.scrollTo({
+            top: scrollArea.scrollHeight,
             behavior: "smooth",
           });
         },
@@ -1329,7 +1412,7 @@
       "↓",
     );
 
-    screen.appendChild(scrollToBottomBtn);
+    scrollArea.appendChild(scrollToBottomBtn);
 
     // ---- Share / Save ----
     const shareBtn = el(
@@ -1460,7 +1543,7 @@
       showScreen("detail");
     });
     form.appendChild(shareBtn);
-    screen.appendChild(form);
+    screen.appendChild(scrollArea);
     return screen;
   }
 
@@ -2281,7 +2364,11 @@
 
     const detail = el("div", { class: "detail" });
 
-    // Hero
+    // ---------- Scroll Container ----------
+    const scrollArea = el("div", { class: "detail-scroll" });
+    detail.appendChild(scrollArea);
+
+    // Hero (inside scroll)
     const hero = el("div", { class: "detail-hero" });
     if (p.cover && p.cover.type === "image" && p.cover.value) {
       hero.appendChild(el("img", { src: p.cover.value, alt: p.name }));
@@ -2313,9 +2400,9 @@
     );
     likeBtn.addEventListener("click", () => toggleLike(p.id));
     hero.appendChild(likeBtn);
+    scrollArea.appendChild(hero);
 
-    detail.appendChild(hero);
-
+    // Info (inside scroll)
     const info = el("div", { class: "detail-info" });
     info.appendChild(el("div", { class: "detail-title" }, p.name));
     info.appendChild(
@@ -2356,9 +2443,9 @@
       p.description,
     );
     info.appendChild(description);
-    detail.appendChild(info);
+    scrollArea.appendChild(info);
 
-    // ---------- Sort Bar for Items ----------
+    // ---------- Sort Bar for Items (inside scroll) ----------
     const itemSortBar = el("div", { class: "sort-bar" });
 
     const sortNewest = el(
@@ -2390,32 +2477,101 @@
     });
 
     itemSortBar.append(sortNewest, sortOldest);
-    detail.appendChild(itemSortBar);
+    scrollArea.appendChild(itemSortBar);
 
-    // ---------- Tracklist ----------
+    // ---------- Tracklist (virtual scroll via IntersectionObserver) ----------
     const tracklist = el("div", { class: "tracklist" });
-    detail.appendChild(tracklist);
+    scrollArea.appendChild(tracklist);
+
+    let mountObs = null;
+    let unmountObs = null;
 
     function renderTracklist() {
       tracklist.innerHTML = "";
+      if (mountObs) mountObs.disconnect();
+      if (unmountObs) unmountObs.disconnect();
+
       let items = [...(p.items || [])];
-
-      if (currentItemSort === "newest") {
-        items.reverse();
-      }
-      // else oldest to newest (natural order)
-
-      // Sort pinned items to the top
+      if (currentItemSort === "newest") items.reverse();
       items.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
 
-      items.forEach((t, i) => {
-        tracklist.appendChild(buildItemRow(p, t, i));
+      // Current DOM node per item index (placeholder or built row)
+      const nodes = items.map((_t, i) => {
+        const ph = el("div", {
+          class: "track-row-placeholder",
+          "data-idx": String(i),
+          style: "min-height:72px",
+        });
+        tracklist.appendChild(ph);
+        return ph;
+      });
+
+      function mount(idx) {
+        const ph = nodes[idx];
+        const t = items[idx];
+        if (!ph || ph.dataset.built || !t) return;
+        const prevH = ph.offsetHeight;
+        const phBottom = ph.getBoundingClientRect().bottom;
+        const row = buildItemRow(p, t, idx);
+        row.dataset.built = "1";
+        ph.replaceWith(row);
+        nodes[idx] = row;
+        const viewTop = scrollArea.getBoundingClientRect().top;
+        if (phBottom < viewTop)
+          scrollArea.scrollTop += row.offsetHeight - prevH;
+      }
+
+      function unmount(idx, observedNode) {
+        // Guard: only unmount if the node we're about to collapse is still
+        // the same one the observer was watching.  After mount() calls
+        // replaceWith(), the old placeholder detaches and the observer fires
+        // a final entry for it — but nodes[idx] already points to the new
+        // row.  Without this check the freshly-built row would be
+        // immediately torn down, causing items to vanish on open.
+        const node = nodes[idx];
+        if (!node || !node.dataset.built || node !== observedNode) return;
+        const ph = el("div", {
+          class: "track-row-placeholder",
+          "data-idx": String(idx),
+          style: { height: node.offsetHeight + "px" },
+        });
+        node.replaceWith(ph);
+        nodes[idx] = ph;
+      }
+
+      // Two observers with a dead zone between them prevent the mount-
+      // unmount-reposition loop that causes flicker:
+      //   mount zone  = viewport ± 150 px
+      //   unmount zone = viewport ± 400 px
+      // Items in the 150–400 px gap are left untouched.
+      mountObs = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries)
+            if (e.isIntersecting)
+              mount(parseInt(e.target.dataset.idx, 10));
+        },
+        { root: scrollArea, rootMargin: "150px 0px" },
+      );
+
+      unmountObs = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries)
+            if (!e.isIntersecting)
+              unmount(parseInt(e.target.dataset.idx, 10), e.target);
+        },
+        { root: scrollArea, rootMargin: "400px 0px" },
+      );
+
+      nodes.forEach((n) => {
+        mountObs.observe(n);
+        unmountObs.observe(n);
       });
     }
 
-    renderTracklist();
-
     screen.appendChild(detail);
+
+    // Defer tracklist render until layout is resolved
+    requestAnimationFrame(() => requestAnimationFrame(() => renderTracklist()));
     return screen;
   }
 
