@@ -1981,25 +1981,11 @@
     return textField
       .map((part) => {
         if (typeof part === "string") return part;
+        if (part && part.href) return part.href;
         if (part && part.text) return part.text;
         return "";
       })
       .join("");
-  }
-
-  function extractTelegramUrls(textField) {
-    const links = [];
-    if (!Array.isArray(textField)) {
-      const m = (textField || "").match(/https?:\/\/[^\s]+/g);
-      if (m) m.forEach((u) => links.push({ href: u, text: "" }));
-      return links;
-    }
-    for (const part of textField) {
-      if (typeof part === "object" && part !== null) {
-        if (part.href) links.push({ href: part.href, text: part.text || "" });
-      }
-    }
-    return links;
   }
 
   function parseTelegramExport(data, maxMessages) {
@@ -2023,7 +2009,6 @@
       const text = flattenTelegramText(msg.text);
       if (!text && !msg.media_type) continue;
 
-      const extractedLinks = extractTelegramUrls(msg.text);
       const mediaEmoji = msg.media_type ? MEDIA_EMOJI_MAP[msg.media_type] || "💬" : "💬";
       const creator = msg.author || msg.from || "";
 
@@ -2041,13 +2026,6 @@
         title = "Message " + msg.id;
       }
 
-      const links = extractedLinks.map((l) => ({
-        id: uid(),
-        label: l.text || "Link",
-        url: l.href,
-        expiresAt: null,
-      }));
-
       let description = text || (msg.media_type ? "(" + mediaEmoji + " " + msg.media_type + ")" : "");
       if (msg.reply_to_message_id) {
         const repliedText = textById.get(msg.reply_to_message_id) || "";
@@ -2064,7 +2042,7 @@
         emojiBgColor: "",
         image: "",
         pinned: false,
-        links,
+        links: [],
       });
     }
 
