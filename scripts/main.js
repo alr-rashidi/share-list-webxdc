@@ -2133,9 +2133,7 @@
     const maxMsgInput = el("input", {
       class: "form-input telegram-max-input",
       type: "number",
-      min: "0",
-      max: "10000",
-      value: "200",
+      value: "0",
     });
     const maxMsgHint = el("div", { class: "form-hint" }, text18n("form.import.telegram.maxMessages.hint"));
     maxMsgRow.append(maxMsgLabel, maxMsgInput);
