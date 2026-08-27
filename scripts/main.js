@@ -2173,8 +2173,9 @@
             toast(text18n("form.import.telegram.noMessages"));
             return;
           }
-          const maxMsg = parseInt(maxMsgInput.value, 10) || 200;
-          const result = parseTelegramExport(telegramData, maxMsg);
+          const maxMsg = parseInt(maxMsgInput.value, 10);
+          const effectiveMax = maxMsg === 0 ? Infinity : (maxMsg > 0 ? maxMsg : 200);
+          const result = parseTelegramExport(telegramData, effectiveMax);
           if (!result.items.length) {
             toast(text18n("form.import.telegram.noMessages"));
             return;
