@@ -917,7 +917,7 @@
     headerEl.appendChild(
       el(
         "button",
-        { class: "icon-btn back-btn", onclick: () => showScreen("feed") },
+        { class: "icon-btn back-btn", onclick: () => showScreen(editing ? "detail" : "feed") },
         icon("back"),
       ),
     );
