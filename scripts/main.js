@@ -72,6 +72,9 @@
     const g = segmenter ? [...segmenter.segment(clean)].map((s) => s.segment) : [...clean];
     return g.length === 1;
   }
+  function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
 
   let state = { lists: [] };
   let currentSort = "newest";
@@ -1981,8 +1984,23 @@
     return textField
       .map((part) => {
         if (typeof part === "string") return part;
-        if (part && part.href) return part.href;
         if (part && part.text) return part.text;
+        return "";
+      })
+      .join("");
+  }
+
+  function flattenTelegramTextWithLinks(textField) {
+    if (!Array.isArray(textField)) return flattenTelegramText(textField);
+    return textField
+      .map((part) => {
+        if (typeof part === "string") return escapeHtml(part);
+        if (part && part.href) {
+          const label = escapeHtml(part.text || part.href);
+          const href = escapeHtml(part.href);
+          return '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+        }
+        if (part && part.text) return escapeHtml(part.text);
         return "";
       })
       .join("");
@@ -2026,7 +2044,7 @@
         title = "Message " + msg.id;
       }
 
-      let description = text || (msg.media_type ? "(" + mediaEmoji + " " + msg.media_type + ")" : "");
+      let description = (Array.isArray(msg.text) ? flattenTelegramTextWithLinks(msg.text) : text) || (msg.media_type ? "(" + mediaEmoji + " " + msg.media_type + ")" : "");
       if (msg.reply_to_message_id) {
         const repliedText = textById.get(msg.reply_to_message_id) || "";
         const snippet = repliedText.length > 40 ? repliedText.slice(0, 37) + "..." : repliedText;
@@ -2665,11 +2683,18 @@
         el("div", { class: "track-row-artist" },
           renderTaggedText(t.creator, detailSearchQuery)),
       );
-    if (t.description)
-      body.appendChild(
-        el("div", { class: "track-row-note" },
-          renderTaggedText(t.description, detailSearchQuery)),
-      );
+    if (t.description) {
+      if (t.description.includes("<a ")) {
+        body.appendChild(
+          el("div", { class: "track-row-note", html: t.description }),
+        );
+      } else {
+        body.appendChild(
+          el("div", { class: "track-row-note" },
+            renderTaggedText(t.description, detailSearchQuery)),
+        );
+      }
+    }
 
     const linkList = el("div", { class: "track-row-links" });
     (t.links || []).forEach((l) => {
