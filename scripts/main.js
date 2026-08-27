@@ -2440,7 +2440,7 @@
       {
         class: "detail-description",
       },
-      p.description,
+      renderTaggedText(p.description, ""),
     );
     info.appendChild(description);
     scrollArea.appendChild(info);
