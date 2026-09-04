@@ -112,6 +112,7 @@
       "toast.exportFailed": "Export failed",
       "toast.imported": "JSON imported",
       "toast.importFailed": "Invalid JSON",
+      "toast.importError": "Import error: {error}",
       "toast.resendReady": "Preparing resend…",
       "toast.resendFailed": "Could not prepare resend",
       "toast.resendTooLarge": "App too large to resend ({mb} MB)",
@@ -247,6 +248,7 @@
       "toast.exportFailed": "صادر کردن شکست خورد",
       "toast.imported": "JSON وارد شد",
       "toast.importFailed": "JSON نامعتبر",
+      "toast.importError": "خطای وارد کردن: {error}",
       "toast.resendReady": "آماده‌سازی بازفرست…",
       "toast.resendFailed": "آماده‌سازی بازفرست ممکن نیست",
       "toast.resendTooLarge":

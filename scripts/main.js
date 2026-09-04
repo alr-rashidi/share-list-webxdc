@@ -2266,7 +2266,9 @@
         }
       } catch (e) {
         console.error(e);
-        toast(text18n("toast.importFailed"));
+        const errMsg = e.message || String(e);
+        copyToClipboard(errMsg);
+        toast(text18n("toast.importError", { error: errMsg }));
       }
     });
 
